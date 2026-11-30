@@ -46,8 +46,9 @@ Read the docx skill's SKILL.md first and build with docx-js. Settings:
 | Sizes | 12pt body and code (size 24). Question heading 14pt (28). Use 16 to 18pt (32 to 36) only for section titles such as "Part A", if the paper has parts |
 | Spacing | 1.15 line spacing everywhere (line 276), 6pt after paragraphs, 12pt before each question heading |
 | Colour | Black text only. No highlights, shading, coloured borders or coloured headings |
-| Alignment | Justify body paragraphs. Left-align headings, code, lists and table cells. Centre figures and captions |
-| Footer | Page number only, centred, Arial 12pt. No header |
+| Alignment | Justify body paragraphs. Left-align headings, code, lists and table cells. Centre diagrams |
+| Header | None, on any page |
+| Footer | Page number only, centred, Arial 12pt, on every page except the first. Set `titlePage: true` and give the first page an empty footer, so the cover page the user adds later gets no number |
 | Cover | None. Page 1 starts with Question 1 |
 
 Layout of each question:
@@ -65,14 +66,15 @@ Minimal styling:
 
 Diagrams (the only place colour is allowed, and black and white is still preferred):
 - Draw them with Graphviz (`dot`), or with matplotlib if Graphviz is missing. Use black lines, white fill, Arial labels and correct notation for the diagram type (UML, Crow's Foot ERD, standard flowchart shapes).
+- Keep diagrams simple: only the elements the question needs, with no title, legend or decoration inside the image.
 - Export as PNG at 200 dpi or more, insert at no more than 7 inches wide, centred.
-- Put a caption below in 12pt Arial, centred: `Figure 1: Use case diagram of the library system`. Refer to it in the text.
+- No caption, figure number or alt-text line below the diagram. The sentence before it introduces it (for example, "The use case diagram for the system is shown below.").
 - Open every rendered PNG and look at it before inserting. Fix overlapping labels, cut-off text and wrong arrowheads.
 
 ## 5. Verify, then deliver
 
 1. Save the checker below as `check_docx.py` and run `python3 check_docx.py <file>.docx`. Fix everything it reports and rerun until it prints PASS.
-2. Convert to PDF with LibreOffice (as in the docx skill), render the pages to images, and look at them all. Check for overflowing code, broken tables, orphaned headings at the bottom of a page, the diagram placement and the page numbers.
+2. Convert to PDF with LibreOffice (as in the docx skill), render the pages to images, and look at them all. Check for overflowing code, broken tables, orphaned headings at the bottom of a page and the diagram placement. Page 1 must have no number and no header, and page 2 onwards must be numbered.
 3. Reread the text once as a strict examiner. Check that every question and sub-part is answered, that marks match length, that there are no factual errors and that nothing sounds robotic.
 4. Name the file `<CourseShortName>_Assignment<N>.docx` (for example `SDA_Assignment3.docx`) and send it with SendUserFile.
 5. Reply in at most 3 lines: the file, any assumptions made, and anything the user must add or check (for example, "Q4 asks for your own lab output, so I left a placeholder").
@@ -84,13 +86,13 @@ parts = {n: z.read(n).decode("utf8") for n in z.namelist() if re.match(r"word/(d
 doc = parts["word/document.xml"]; allxml = "".join(parts.values())
 text = " ".join(re.sub(r"<[^>]+>", "", m) for m in re.findall(r"<w:t[^>]*>.*?</w:t>", doc))
 issues = []
-BAD = {"—": "em dash", "–": "en dash", "‒": "figure dash", "―": "bar", "‘": "curly quote",
-       "’": "curly quote", "“": "curly quote", "”": "curly quote", "…": "ellipsis char",
-       " ": "nbsp", "​": "zero-width", "→": "arrow", "←": "arrow", "⇒": "arrow",
-       "•": "typed bullet", "✓": "tick"}
+BAD = {chr(c): n for c, n in [(0x2014, "em dash"), (0x2013, "en dash"), (0x2012, "figure dash"), (0x2015, "bar"),
+       (0x2018, "curly quote"), (0x2019, "curly quote"), (0x201C, "curly quote"), (0x201D, "curly quote"),
+       (0x2026, "ellipsis char"), (0xA0, "nbsp"), (0x200B, "zero-width"), (0x2192, "arrow"), (0x2190, "arrow"),
+       (0x21D2, "arrow"), (0x2022, "typed bullet"), (0x2713, "tick")]}
 for ch, name in BAD.items():
     if ch in text: issues.append(f"{name} (U+{ord(ch):04X}) x{text.count(ch)}")
-if re.search(r"[\U0001F300-\U0001FAFF☀-➿]", text): issues.append("emoji/symbol")
+if any(0x1F300 <= ord(c) <= 0x1FAFF or 0x2600 <= ord(c) <= 0x27BF for c in text): issues.append("emoji/symbol")
 PHRASES = ["delve", "tapestry", "it is important to note", "worth noting", "in today's", "fast-paced", "seamless",
            "leverage", "robust", "realm", "landscape", "pivotal", "game-changer", "furthermore", "moreover",
            "unlock", "harness", "elevate", "navigat", "crucial role"]
@@ -104,6 +106,9 @@ if sizes: issues.append(f"sizes outside 12-18pt: {sorted(s / 2 for s in sizes)}"
 cols = set(re.findall(r'<w:color w:val="(\w+)"', doc)) - {"000000", "auto"}
 if cols: issues.append(f"non-black text: {cols}")
 if re.search(r'<w:shd [^>]*w:fill="(?!FFFFFF|auto)', doc): issues.append("shading found")
+if "<w:headerReference" in doc: issues.append("header found, remove it")
+if not re.search(r'<w:titlePg(?! w:val="(false|0)")', doc): issues.append("first page footer not disabled, set titlePage: true")
+if re.search(r"\bfig(ure)?\.?\s*(no\.?\s*)?\d", low): issues.append("figure caption/number found, remove it")
 m = re.search(r"<w:pgMar ([^>]+)>", doc)
 for side in ("top", "bottom", "left", "right"):
     v = m and re.search(rf'w:{side}="(\d+)"', m.group(1))
@@ -115,3 +120,7 @@ print("PASS" if not issues else "FIX:\n- " + "\n- ".join(issues))
 
 The docx-js default style sets Arial 12pt, black and line 276 once, so every run inherits it:
 `styles: { default: { document: { run: { font: "Arial", size: 24, color: "000000" }, paragraph: { spacing: { line: 276, after: 120 } } } } }`
+
+Footer setup in the section (no `headers` key at all):
+`properties: { titlePage: true, page: { margin: { top: 720, bottom: 720, left: 720, right: 720 } } }`
+`footers: { first: new Footer({ children: [new Paragraph("")] }), default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT] })] })] }) }`

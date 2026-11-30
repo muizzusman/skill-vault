@@ -8,7 +8,7 @@ Built and maintained by [Muizz](https://github.com/muizzusman).
 
 | Skill | What it does | Command | Version |
 |---|---|---|---|
-| [let-me-cook](skills/let-me-cook) | Drop in an unsolved assignment questionnaire and get back a solved, ready-to-upload Word file in a clean plain academic format, written like a real student. | `/let-me-cook` | 1.0.0 |
+| [let-me-cook](skills/let-me-cook) | Drop in an unsolved assignment questionnaire and get back a solved, ready-to-upload Word file in a clean plain academic format, written like a real student. | `/let-me-cook` | 1.1.0 |
 
 ## Install a skill
 
